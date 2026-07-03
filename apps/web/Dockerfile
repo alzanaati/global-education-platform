@@ -3,7 +3,7 @@
 # Multi-stage build for the GEP web client (Next.js). Context = repo root.
 # =============================================================================
 
-FROM node:22-alpine AS base
+FROM node:26-alpine AS base
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 ENV CI=true
@@ -21,7 +21,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npx turbo run build --filter=@gep/web...
 
 # ---- Runner: Next.js standalone server --------------------------------------
-FROM node:22-alpine AS runner
+FROM node:26-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
