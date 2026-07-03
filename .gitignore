@@ -57,3 +57,8 @@ docker/volumes/
 # Misc
 .cache/
 tmp/
+
+# Vercel
+.vercel
+.env*
+!.env.example
