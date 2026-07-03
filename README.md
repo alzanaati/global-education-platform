@@ -82,6 +82,7 @@ docker compose -f docker/docker-compose.yml --env-file .env up -d --build
 
 - [Architecture](./docs/ARCHITECTURE.md)
 - [Deployment & Operations](./docs/DEPLOYMENT.md)
+- [Deploy the API to Railway](./docs/RAILWAY.md)
 - [Coding Standards](./docs/CODING_STANDARDS.md)
 - [Security](./docs/SECURITY.md)
 - [Contributing](./docs/CONTRIBUTING.md)
