@@ -1,0 +1,387 @@
+// =============================================================================
+// Global Education Platform — Prisma schema
+// PostgreSQL. Enums MUST stay in sync with packages/types/src/enums.ts.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// -----------------------------------------------------------------------------
+// Enums
+// -----------------------------------------------------------------------------
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  INSTRUCTOR
+  STUDENT
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum CourseStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum OtpPurpose {
+  EMAIL_VERIFICATION
+  LOGIN
+  PASSWORD_RESET
+  MFA
+}
+
+enum LiveSessionStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+  CANCELLED
+}
+
+enum NotificationType {
+  ENROLLMENT_CONFIRMED
+  COURSE_PUBLISHED
+  LIVE_SESSION_SCHEDULED
+  PAYMENT_RECEIVED
+  GENERIC
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  CANCELLED
+}
+
+// -----------------------------------------------------------------------------
+// Identity & Access
+// -----------------------------------------------------------------------------
+
+model User {
+  id            String     @id @default(uuid()) @db.Uuid
+  email         String     @unique
+  emailVerified Boolean    @default(false)
+  passwordHash  String?
+  firstName     String
+  lastName      String
+  avatarUrl     String?
+  status        UserStatus @default(PENDING)
+  // A user may hold multiple roles; the array is denormalized for fast reads.
+  roles         UserRole[] @default([STUDENT])
+  locale        String     @default("en")
+  timezone      String     @default("UTC")
+  lastLoginAt   DateTime?
+
+  sessions      Session[]
+  otpCodes      OtpCode[]
+  coursesOwned  Course[]      @relation("CourseInstructor")
+  enrollments   Enrollment[]
+  auditLogs     AuditLog[]
+  hostedSessions LiveSession[] @relation("LiveSessionHost")
+  notifications Notification[]
+  orders        Order[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("users")
+}
+
+/// A refresh-token session. Enables server-side revocation and rotation with
+/// reuse detection (a replayed token invalidates the whole family).
+model Session {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @db.Uuid
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Hash of the current refresh token (never store the raw token).
+  refreshTokenHash   String
+  // Rotating family id; a mismatch on refresh signals token reuse.
+  family             String    @db.Uuid
+  userAgent          String?
+  ipAddress          String?
+  expiresAt          DateTime
+  revokedAt          DateTime?
+  replacedBySessionId String?  @db.Uuid
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([family])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// One-time passwords for email verification, passwordless login, reset & MFA.
+model OtpCode {
+  id          String     @id @default(uuid()) @db.Uuid
+  userId      String     @db.Uuid
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Hash of the code; raw code is emailed, never stored.
+  codeHash    String
+  purpose     OtpPurpose
+  attempts    Int        @default(0)
+  consumedAt  DateTime?
+  expiresAt   DateTime
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("otp_codes")
+}
+
+// -----------------------------------------------------------------------------
+// Catalog
+// -----------------------------------------------------------------------------
+
+model Category {
+  id          String     @id @default(uuid()) @db.Uuid
+  name        String     @unique
+  slug        String     @unique
+  description String?
+  parentId    String?    @db.Uuid
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryTree")
+  courses     Course[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Course {
+  id            String       @id @default(uuid()) @db.Uuid
+  title         String
+  slug          String       @unique
+  subtitle      String?
+  description   String?
+  status        CourseStatus @default(DRAFT)
+  language      String       @default("en")
+  priceCents    Int          @default(0)
+  currency      String       @default("USD")
+  thumbnailUrl  String?
+  publishedAt   DateTime?
+
+  instructorId  String       @db.Uuid
+  instructor    User         @relation("CourseInstructor", fields: [instructorId], references: [id], onDelete: Restrict)
+  categoryId    String?      @db.Uuid
+  category      Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  modules       CourseModule[]
+  enrollments   Enrollment[]
+  liveSessions  LiveSession[]
+  orders        Order[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([status])
+  @@index([instructorId])
+  @@index([categoryId])
+  @@map("courses")
+}
+
+model CourseModule {
+  id        String   @id @default(uuid()) @db.Uuid
+  courseId  String   @db.Uuid
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String
+  position  Int      @default(0)
+  lessons   Lesson[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([courseId, position])
+  @@index([courseId])
+  @@map("course_modules")
+}
+
+model Lesson {
+  id             String           @id @default(uuid()) @db.Uuid
+  moduleId       String           @db.Uuid
+  module         CourseModule     @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title          String
+  position       Int              @default(0)
+  // Storage key for video/asset in S3-compatible storage.
+  contentKey     String?
+  durationSeconds Int             @default(0)
+  isPreview      Boolean          @default(false)
+  progress       LessonProgress[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([moduleId, position])
+  @@index([moduleId])
+  @@map("lessons")
+}
+
+// -----------------------------------------------------------------------------
+// Learning
+// -----------------------------------------------------------------------------
+
+model Enrollment {
+  id          String           @id @default(uuid()) @db.Uuid
+  userId      String           @db.Uuid
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId    String           @db.Uuid
+  course      Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  status      EnrollmentStatus @default(ACTIVE)
+  progressPct Int              @default(0)
+  completedAt DateTime?
+  lessonProgress LessonProgress[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@index([status])
+  @@map("enrollments")
+}
+
+model LessonProgress {
+  id           String     @id @default(uuid()) @db.Uuid
+  enrollmentId String     @db.Uuid
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lessonId     String     @db.Uuid
+  lesson       Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completed    Boolean    @default(false)
+  secondsWatched Int      @default(0)
+  lastPositionSeconds Int @default(0)
+  completedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([enrollmentId, lessonId])
+  @@index([lessonId])
+  @@map("lesson_progress")
+}
+
+// -----------------------------------------------------------------------------
+// Live classrooms
+// -----------------------------------------------------------------------------
+
+/// A scheduled/live real-time class session backed by a LiveKit room.
+model LiveSession {
+  id          String            @id @default(uuid()) @db.Uuid
+  courseId    String            @db.Uuid
+  course      Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  hostId      String            @db.Uuid
+  host        User              @relation("LiveSessionHost", fields: [hostId], references: [id], onDelete: Restrict)
+  title       String
+  // Unique LiveKit room name; also the realtime chat channel id.
+  roomName    String            @unique
+  status      LiveSessionStatus @default(SCHEDULED)
+  scheduledAt DateTime
+  startedAt   DateTime?
+  endedAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([courseId])
+  @@index([status])
+  @@index([scheduledAt])
+  @@map("live_sessions")
+}
+
+// -----------------------------------------------------------------------------
+// Notifications & Commerce
+// -----------------------------------------------------------------------------
+
+/// In-app notification. Delivered synchronously (direct write) or in bulk via
+/// the notifications background worker.
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, readAt])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+/// A purchase order for a (paid) course. The PSP integration is a seam: a
+/// PENDING order is created at checkout and marked PAID by the provider webhook
+/// (modeled here by the confirm endpoint), which then grants enrollment.
+model Order {
+  id          String      @id @default(uuid()) @db.Uuid
+  userId      String      @db.Uuid
+  user        User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  courseId    String      @db.Uuid
+  course      Course      @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  amountCents Int
+  currency    String      @default("USD")
+  status      OrderStatus @default(PENDING)
+  provider    String      @default("manual")
+  providerRef String?
+  paidAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([courseId])
+  @@index([status])
+  @@map("orders")
+}
+
+// -----------------------------------------------------------------------------
+// Audit
+// -----------------------------------------------------------------------------
+
+/// Append-only audit trail for security-sensitive actions.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

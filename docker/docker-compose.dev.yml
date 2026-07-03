@@ -1,0 +1,50 @@
+# =============================================================================
+# Development infrastructure only (no app containers). Run the API and web
+# locally with `npm run dev` while these back them.
+#   docker compose -f docker/docker-compose.dev.yml --env-file .env up -d
+# =============================================================================
+
+name: gep-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gep}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gep}
+      POSTGRES_DB: ${POSTGRES_DB:-gep}
+    ports: ['${POSTGRES_PORT:-5432}:5432']
+    volumes: ['postgres_dev_data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-gep}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--requirepass', '${REDIS_PASSWORD:-gep}']
+    ports: ['${REDIS_PORT:-6379}:6379']
+    volumes: ['redis_dev_data:/data']
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: ['server', '/data', '--console-address', ':9001']
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-gep-minio}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-gep-minio-secret}
+    ports: ['9000:9000', '9001:9001']
+    volumes: ['minio_dev_data:/data']
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    restart: unless-stopped
+    ports: ['1025:1025', '8025:8025']
+
+volumes:
+  postgres_dev_data:
+  redis_dev_data:
+  minio_dev_data:

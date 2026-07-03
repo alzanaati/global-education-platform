@@ -1,0 +1,102 @@
+# Runs DB migrations once, then serves the API (HTTP + in-process BullMQ workers)
+# across N stateless replicas with autoscaling.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gep-api-migrate
+  namespace: gep
+  annotations:
+    # Re-run on each release; a Job name should be unique per image tag in CI.
+    'helm.sh/hook': pre-install,pre-upgrade
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: ghcr.io/gep/api:latest
+          workingDir: /app/apps/api
+          command: ['npx', 'prisma', 'migrate', 'deploy']
+          envFrom:
+            - configMapRef: { name: gep-config }
+            - secretRef: { name: gep-secrets }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gep-api
+  namespace: gep
+  labels: { app: gep-api }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: gep-api }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: { app: gep-api }
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/path: '/api/metrics'
+        prometheus.io/port: '4000'
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+      containers:
+        - name: api
+          image: ghcr.io/gep/api:latest
+          ports: [{ containerPort: 4000 }]
+          envFrom:
+            - configMapRef: { name: gep-config }
+            - secretRef: { name: gep-secrets }
+          readinessProbe:
+            httpGet: { path: /api/health/ready, port: 4000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/health/live, port: 4000 }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: '250m', memory: '384Mi' }
+            limits: { cpu: '1', memory: '768Mi' }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ['ALL'] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gep-api
+  namespace: gep
+spec:
+  selector: { app: gep-api }
+  ports: [{ port: 80, targetPort: 4000 }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: gep-api
+  namespace: gep
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: gep-api
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 65 }
+    - type: Resource
+      resource:
+        name: memory
+        target: { type: Utilization, averageUtilization: 75 }

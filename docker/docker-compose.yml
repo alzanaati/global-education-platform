@@ -1,0 +1,122 @@
+# =============================================================================
+# Global Education Platform — local / staging orchestration.
+# Run from the repo root:  docker compose -f docker/docker-compose.yml --env-file .env up -d
+# =============================================================================
+
+name: gep
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gep}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gep}
+      POSTGRES_DB: ${POSTGRES_DB:-gep}
+      # Deterministic, portable encoding for a global user base.
+      POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C'
+    command:
+      - 'postgres'
+      - '-c'
+      - 'max_connections=200'
+      - '-c'
+      - 'shared_buffers=256MB'
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-gep} -d ${POSTGRES_DB:-gep}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [gep-net]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--requirepass', '${REDIS_PASSWORD:-gep}', '--appendonly', 'yes']
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD:-gep}', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [gep-net]
+
+  # S3-compatible object storage for media (dev).
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: ['server', '/data', '--console-address', ':9001']
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-gep-minio}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-gep-minio-secret}
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [gep-net]
+
+  # SMTP catcher for transactional email in development.
+  mailhog:
+    image: mailhog/mailhog:latest
+    restart: unless-stopped
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+    networks: [gep-net]
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file: [../.env]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-gep}:${POSTGRES_PASSWORD:-gep}@postgres:5432/${POSTGRES_DB:-gep}?schema=public
+      REDIS_HOST: redis
+      REDIS_URL: redis://:${REDIS_PASSWORD:-gep}@redis:6379
+      MAIL_HOST: mailhog
+      MAIL_PORT: 1025
+      S3_ENDPOINT: http://minio:9000
+    ports:
+      - '${API_PORT:-4000}:4000'
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks: [gep-net]
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+      NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:4000}
+    ports:
+      - '${WEB_PORT:-3000}:3000'
+    depends_on:
+      - api
+    networks: [gep-net]
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+
+networks:
+  gep-net:
+    driver: bridge

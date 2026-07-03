@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Get-ChildItem -Force -Path \"C:\\\\Users\\\\Hp\\\\Desktop\\\\GlobalEducationPlatform\" | Select-Object Name, Length, Mode; Write-Output \"---ITEM COUNT---\"; \\(Get-ChildItem -Recurse -Force -Path \"C:\\\\Users\\\\Hp\\\\Desktop\\\\GlobalEducationPlatform\" -ErrorAction SilentlyContinue | Measure-Object\\).Count)",
+      "PowerShell(npm *)",
+      "PowerShell(corepack *)",
+      "PowerShell(npm run *)",
+      "PowerShell(Get-ChildItem *)",
+      "PowerShell($bin = \"C:\\\\Users\\\\Hp\\\\Desktop\\\\GlobalEducationPlatform\\\\node_modules\\\\@embedded-postgres\\\\windows-x64\\\\native\\\\bin\"; & \"$bin\\\\postgres.exe\" --version 2>&1; & \"$bin\\\\initdb.exe\" --version 2>&1)",
+      "PowerShell(node scripts/dev-db.mjs start 2>&1 | Select-Object -Last 20)",
+      "PowerShell(Start-Sleep -Seconds 6; Write-Output \"PORT 5432 LISTENING:\"; \\(Test-NetConnection -ComputerName localhost -Port 5432 -WarningAction SilentlyContinue -InformationLevel Quiet\\); Write-Output \"=== dev-db output ===\"; Get-Content \"C:\\\\Users\\\\Hp\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Hp-Desktop-GlobalEducationPlatform\\\\843fc8b0-e988-4946-a87b-2c837627b89d\\\\tasks\\\\bp6ft6j9r.output\" -ErrorAction SilentlyContinue | Select-Object -Last 15)",
+      "PowerShell(Set-Location apps\\\\api; npx prisma migrate dev --name init 2>&1 | Select-Object -Last 30; Write-Output \"MIGRATE_EXIT: $LASTEXITCODE\"; Set-Location ..\\\\..)",
+      "PowerShell($env:DATABASE_URL=\"postgresql://gep:gep@localhost:5432/gep?schema=public\"; node -e \"const{PrismaClient}=require\\('@prisma/client'\\);const p=new PrismaClient\\(\\);\\(async\\(\\)=>{const u=await p.user.count\\(\\);const c=await p.course.count\\(\\);const l=await p.lesson.count\\(\\);const e=await p.enrollment.count\\(\\);console.log\\('users=',u,'courses=',c,'lessons=',l,'enrollments=',e\\);const admin=await p.user.findUnique\\({where:{email:'admin@gep.local'}}\\);console.log\\('admin roles=',admin.roles,'status=',admin.status\\);await p.\\\\$disconnect\\(\\)}\\)\\(\\).catch\\(e=>{console.error\\(e.message\\);process.exit\\(1\\)}\\)\")",
+      "PowerShell($env:DATABASE_URL=\"postgresql://gep:gep@localhost:5432/gep?schema=public\"; node \"C:\\\\Users\\\\Hp\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Hp-Desktop-GlobalEducationPlatform\\\\843fc8b0-e988-4946-a87b-2c837627b89d\\\\scratchpad\\\\verify-db.mjs\")",
+      "PowerShell(Remove-Item *)",
+      "PowerShell(node scripts/dev-redis.mjs 6379 2>&1 | Select-Object -Last 5)",
+      "PowerShell(Start-Sleep -Seconds 5; Write-Output \"REDIS 6379 LISTENING: $\\(Test-NetConnection -ComputerName localhost -Port 6379 -WarningAction SilentlyContinue -InformationLevel Quiet\\)\"; Get-Content \"C:\\\\Users\\\\Hp\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Hp-Desktop-GlobalEducationPlatform\\\\843fc8b0-e988-4946-a87b-2c837627b89d\\\\tasks\\\\bldx1ae0p.output\" -ErrorAction SilentlyContinue | Select-Object -Last 5)",
+      "PowerShell(Write-Output \"PG 5432: $\\(Test-NetConnection -ComputerName localhost -Port 5432 -WarningAction SilentlyContinue -InformationLevel Quiet\\)\"; Write-Output \"REDIS 6379: $\\(Test-NetConnection -ComputerName localhost -Port 6379 -WarningAction SilentlyContinue -InformationLevel Quiet\\)\")",
+      "PowerShell(Write-Output \"git on PATH:\"; \\(Get-Command git -ErrorAction SilentlyContinue\\).Source; git --version 2>$null; Write-Output \"---checking common install locations---\"; foreach \\($p in @\\(\"C:\\\\Program Files\\\\Git\\\\cmd\\\\git.exe\",\"C:\\\\Program Files\\\\Git\\\\bin\\\\git.exe\",\"C:\\\\Program Files \\(x86\\)\\\\Git\\\\cmd\\\\git.exe\",\"$env:LOCALAPPDATA\\\\Programs\\\\Git\\\\cmd\\\\git.exe\"\\)\\) { if \\(Test-Path $p\\) { Write-Output \"FOUND: $p\" } })",
+      "PowerShell(Write-Output \"winget:\"; \\(Get-Command winget -ErrorAction SilentlyContinue\\).Source; Write-Output \"choco:\"; \\(Get-Command choco -ErrorAction SilentlyContinue\\).Source; Write-Output \"scoop:\"; \\(Get-Command scoop -ErrorAction SilentlyContinue\\).Source; Write-Output \"admin:\"; \\([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent\\(\\)\\).IsInRole\\([Security.Principal.WindowsBuiltInRole]::Administrator\\))",
+      "PowerShell(winget install *)"
+    ]
+  }
+}

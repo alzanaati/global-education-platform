@@ -1,0 +1,34 @@
+# Non-secret configuration. Secrets live in `secret.example.yaml` (create a real
+# Secret named `gep-secrets` — e.g. via a sealed-secret or external-secrets).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gep-config
+  namespace: gep
+data:
+  NODE_ENV: 'production'
+  API_HOST: '0.0.0.0'
+  API_PORT: '4000'
+  API_GLOBAL_PREFIX: 'api'
+  API_VERSION: 'v1'
+  CORS_ORIGINS: 'https://app.gep.example.com'
+  REDIS_HOST: 'gep-redis'
+  REDIS_PORT: '6379'
+  THROTTLE_TTL: '60'
+  THROTTLE_LIMIT: '120'
+  S3_REGION: 'us-east-1'
+  S3_BUCKET: 'gep-media'
+  S3_FORCE_PATH_STYLE: 'false'
+  LOG_LEVEL: 'info'
+  OTEL_SERVICE_NAME: 'gep-api'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gep-web-config
+  namespace: gep
+data:
+  NODE_ENV: 'production'
+  NEXT_PUBLIC_API_URL: 'https://api.gep.example.com/api/v1'
+  NEXT_PUBLIC_WS_URL: 'wss://api.gep.example.com'
+  NEXT_PUBLIC_APP_NAME: 'Global Education Platform'

@@ -1,0 +1,89 @@
+# Self-hosted PostgreSQL + Redis for clusters without managed data services.
+# For production prefer a managed Postgres (RDS/Cloud SQL) and Redis (ElastiCache).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: gep-postgres
+  namespace: gep
+spec:
+  serviceName: gep-postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: gep-postgres }
+  template:
+    metadata:
+      labels: { app: gep-postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: gep }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: gep-secrets, key: POSTGRES_PASSWORD } }
+            - { name: POSTGRES_DB, value: gep }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: ['pg_isready', '-U', 'gep'] }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: '500m', memory: '512Mi' }
+            limits: { cpu: '2', memory: '2Gi' }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ['ReadWriteOnce']
+        resources: { requests: { storage: 20Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gep-postgres
+  namespace: gep
+spec:
+  selector: { app: gep-postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]
+  clusterIP: None
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: gep-redis
+  namespace: gep
+spec:
+  serviceName: gep-redis
+  replicas: 1
+  selector:
+    matchLabels: { app: gep-redis }
+  template:
+    metadata:
+      labels: { app: gep-redis }
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ['redis-server', '--appendonly', 'yes', '--requirepass', '$(REDIS_PASSWORD)']
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom: { secretKeyRef: { name: gep-secrets, key: REDIS_PASSWORD } }
+          ports: [{ containerPort: 6379 }]
+          volumeMounts:
+            - { name: data, mountPath: /data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ['ReadWriteOnce']
+        resources: { requests: { storage: 5Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gep-redis
+  namespace: gep
+spec:
+  selector: { app: gep-redis }
+  ports: [{ port: 6379, targetPort: 6379 }]
+  clusterIP: None

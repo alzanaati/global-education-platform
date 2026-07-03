@@ -1,0 +1,15 @@
+{
+  "extends": "@gep/tsconfig/nestjs.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": ".",
+    "baseUrl": "./src",
+    "tsBuildInfoFile": "./dist/.tsbuildinfo",
+    "types": ["node", "jest"],
+    "paths": {
+      "@/*": ["*"]
+    }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "prisma/seed.ts", "jest.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}
