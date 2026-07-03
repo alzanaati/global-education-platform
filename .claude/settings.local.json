@@ -18,7 +18,8 @@
       "PowerShell(Write-Output \"PG 5432: $\\(Test-NetConnection -ComputerName localhost -Port 5432 -WarningAction SilentlyContinue -InformationLevel Quiet\\)\"; Write-Output \"REDIS 6379: $\\(Test-NetConnection -ComputerName localhost -Port 6379 -WarningAction SilentlyContinue -InformationLevel Quiet\\)\")",
       "PowerShell(Write-Output \"git on PATH:\"; \\(Get-Command git -ErrorAction SilentlyContinue\\).Source; git --version 2>$null; Write-Output \"---checking common install locations---\"; foreach \\($p in @\\(\"C:\\\\Program Files\\\\Git\\\\cmd\\\\git.exe\",\"C:\\\\Program Files\\\\Git\\\\bin\\\\git.exe\",\"C:\\\\Program Files \\(x86\\)\\\\Git\\\\cmd\\\\git.exe\",\"$env:LOCALAPPDATA\\\\Programs\\\\Git\\\\cmd\\\\git.exe\"\\)\\) { if \\(Test-Path $p\\) { Write-Output \"FOUND: $p\" } })",
       "PowerShell(Write-Output \"winget:\"; \\(Get-Command winget -ErrorAction SilentlyContinue\\).Source; Write-Output \"choco:\"; \\(Get-Command choco -ErrorAction SilentlyContinue\\).Source; Write-Output \"scoop:\"; \\(Get-Command scoop -ErrorAction SilentlyContinue\\).Source; Write-Output \"admin:\"; \\([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent\\(\\)\\).IsInRole\\([Security.Principal.WindowsBuiltInRole]::Administrator\\))",
-      "PowerShell(winget install *)"
+      "PowerShell(winget install *)",
+      "PowerShell(node -e \"const c=require\\('crypto'\\);console.log\\('JWT_ACCESS_SECRET =', c.randomBytes\\(48\\).toString\\('base64'\\)\\);console.log\\('JWT_REFRESH_SECRET=', c.randomBytes\\(48\\).toString\\('base64'\\)\\);\")"
     ]
   }
 }

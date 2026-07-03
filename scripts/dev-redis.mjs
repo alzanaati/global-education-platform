@@ -6,7 +6,20 @@
  *
  * Usage: node scripts/dev-redis.mjs [port]
  */
-import { RedisMemoryServer } from 'redis-memory-server';
+// Optional local-only dependency (not part of the app or its tests, and not
+// installed in production/CI builds). Install on demand for the no-Docker flow:
+//   npm i -D -w @gep/api redis-memory-server
+let RedisMemoryServer;
+try {
+  ({ RedisMemoryServer } = await import('redis-memory-server'));
+} catch {
+  console.error(
+    'Local dev Redis helper requires `redis-memory-server`.\n' +
+      'Install it once:  npm i -D -w @gep/api redis-memory-server\n' +
+      '(Or run a real Redis via docker/docker-compose.dev.yml.)',
+  );
+  process.exit(1);
+}
 
 const port = Number(process.argv[2] ?? process.env.REDIS_PORT ?? 6379);
 

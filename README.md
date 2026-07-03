@@ -112,13 +112,26 @@ PostgreSQL 18 + Redis; S3/LiveKit signing verified offline).
 **Test totals:** 35 unit + 48 E2E, all green. Every phase passes
 `typecheck · lint · test · build · format`.
 
-### Running the stack locally (no Docker required)
+### Running the stack locally
+
+The recommended path is Docker Compose:
 
 ```bash
-npm run dev:db      # embedded PostgreSQL 18 (data in .docker-data/)
-npm run dev:redis   # redis-memory-server on :6379
+docker compose -f docker/docker-compose.dev.yml --env-file .env up -d
 npm run prisma:migrate:deploy --workspace @gep/api
 npm run db:seed --workspace @gep/api
+npm run dev
+```
+
+No Docker? The `dev:db` / `dev:redis` helpers can run a native PostgreSQL +
+Redis, but their binary providers are optional (not installed by default, so
+production/CI builds stay lean). Install them once, then use the helpers:
+
+```bash
+npm i -D -w @gep/api embedded-postgres redis-memory-server
+npm run dev:db      # embedded PostgreSQL 18 (data in .docker-data/)
+npm run dev:redis   # redis-memory-server on :6379
+npm run prisma:migrate:deploy --workspace @gep/api && npm run db:seed --workspace @gep/api
 npm run dev
 ```
 

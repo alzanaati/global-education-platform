@@ -16,7 +16,20 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-import EmbeddedPostgres from 'embedded-postgres';
+// Optional local-only dependency (not part of the app or its tests, and not
+// installed in production/CI builds). Install on demand for the no-Docker flow:
+//   npm i -D -w @gep/api embedded-postgres
+let EmbeddedPostgres;
+try {
+  ({ default: EmbeddedPostgres } = await import('embedded-postgres'));
+} catch {
+  console.error(
+    'Local dev DB helper requires `embedded-postgres`.\n' +
+      'Install it once:  npm i -D -w @gep/api embedded-postgres\n' +
+      '(Or run a real Postgres via docker/docker-compose.dev.yml.)',
+  );
+  process.exit(1);
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
