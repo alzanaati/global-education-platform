@@ -2,8 +2,9 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // Produces a minimal standalone server bundle for the Docker runtime.
-  output: 'standalone',
+  // Standalone server bundle for the Docker/Kubernetes runtime. On Vercel
+  // (`VERCEL=1`), use Vercel's native output instead.
+  output: process.env.VERCEL ? undefined : 'standalone',
   // Transpile shared workspace packages that ship TypeScript/ESM.
   transpilePackages: ['@gep/types'],
   experimental: {

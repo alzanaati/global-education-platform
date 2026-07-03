@@ -73,7 +73,41 @@ k6 run -e BASE_URL=https://api.staging.gep.example.com load-tests/browse.k6.js
 
 Thresholds: <1% error rate, p95 < 400 ms, p99 < 800 ms on the catalog path.
 
-## 8. Backups & DR
+## 8. Deploying the web app to Vercel
+
+The **Next.js web app is a first-class Vercel fit**; the repo is pre-configured
+via `vercel.json` (monorepo build through Turborepo, native Vercel output).
+
+> **The NestJS API cannot run on Vercel.** It holds persistent WebSocket
+> connections (the `/live` socket.io gateway) and runs in-process BullMQ
+> workers — neither is supported by Vercel's serverless functions. Host the API
+> on a container platform (Railway, Render, Fly.io, ECS, or the provided
+> Kubernetes manifests) with managed PostgreSQL + Redis, then point the web
+> app at it.
+
+**Steps:**
+
+1. Authenticate: `vercel login` (or set `VERCEL_TOKEN` in the environment).
+2. From the repo root: `vercel link` — keep **Root Directory = repository root**
+   (the root `vercel.json` drives the monorepo build).
+3. Set project **Environment Variables** (Production):
+
+   | Variable               | Example                              |
+   | ---------------------- | ------------------------------------ |
+   | `NEXT_PUBLIC_API_URL`  | `https://api.gep.example.com/api/v1` |
+   | `NEXT_PUBLIC_WS_URL`   | `wss://api.gep.example.com`          |
+   | `NEXT_PUBLIC_APP_NAME` | `Global Education Platform`          |
+
+   (Only `NEXT_PUBLIC_*` vars belong on the web app — never put API/DB secrets
+   here; they are baked into the client bundle.)
+
+4. Deploy: `vercel --prod`. Vercel runs `npm ci` then
+   `npx turbo run build --filter=@gep/web...` and serves `apps/web/.next`.
+
+CI/CD: connect the GitHub repo in Vercel for automatic Production deploys on
+push to `main` (already allow-listed in `vercel.json`).
+
+## 9. Backups & DR
 
 - Automated Postgres snapshots (managed service) with point-in-time recovery.
 - Redis is a cache/coordination layer — treat as ephemeral; queues are
