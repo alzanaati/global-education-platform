@@ -21,6 +21,14 @@ RUN npm ci
 FROM base AS builder
 WORKDIR /app
 COPY . .
+# `prisma generate` reads the schema only (it never connects to the database),
+# but it requires the env var referenced in the datasource to be *defined*.
+# Platform service variables (e.g. Railway's DATABASE_URL) are not available
+# during the image build, so provide a harmless build-time placeholder. The
+# real DATABASE_URL is injected at runtime and is what migrate/serve use. This
+# ENV lives only in the builder stage and never reaches the runtime image.
+ARG DATABASE_URL="postgresql://build:build@localhost:5432/build?schema=public"
+ENV DATABASE_URL=$DATABASE_URL
 RUN npx prisma generate --schema apps/api/prisma/schema.prisma
 RUN npx turbo run build --filter=@gep/api...
 
