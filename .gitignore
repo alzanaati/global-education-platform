@@ -62,3 +62,7 @@ tmp/
 .vercel
 .env*
 !.env.example
+
+# Transient local test output
+**/e2e-result.txt
+**/e2e*.txt
