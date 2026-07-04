@@ -8,9 +8,11 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  // `directUrl` intentionally omitted: DATABASE_URL is used for both runtime and
+  // migrations. Add a `directUrl = env("DIRECT_URL")` back only if you front the
+  // DB with a pooler (e.g. PgBouncer) that can't run migrations.
 }
 
 // -----------------------------------------------------------------------------

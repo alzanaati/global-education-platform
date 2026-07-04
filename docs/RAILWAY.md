@@ -23,7 +23,6 @@ host PostgreSQL + Redis in the same project. Config lives in `railway.json`.
 | Variable       | Value                          |
 | -------------- | ------------------------------ |
 | `DATABASE_URL` | `${{ Postgres.DATABASE_URL }}` |
-| `DIRECT_URL`   | `${{ Postgres.DATABASE_URL }}` |
 | `REDIS_URL`    | `${{ Redis.REDIS_URL }}`       |
 
 **You must set:**
@@ -31,10 +30,13 @@ host PostgreSQL + Redis in the same project. Config lives in `railway.json`.
 | Variable             | Value                                               |
 | -------------------- | --------------------------------------------------- |
 | `NODE_ENV`           | `production`                                        |
-| `API_PORT`           | `${{ PORT }}` (bind the port Railway assigns)       |
 | `CORS_ORIGINS`       | `https://global-education-platform.vercel.app`      |
 | `JWT_ACCESS_SECRET`  | a 48-byte random string — `openssl rand -base64 48` |
 | `JWT_REFRESH_SECRET` | a _different_ 48-byte random string                 |
+
+The app **auto-binds Railway's injected `PORT`** — no `API_PORT` needed. It uses
+`DATABASE_URL` for both runtime and migrations, so **`DIRECT_URL` is not
+required** either.
 
 **Optional (enable a feature by setting its group):**
 

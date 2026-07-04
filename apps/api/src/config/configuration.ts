@@ -1,4 +1,4 @@
-import { type Env } from './env.validation';
+import { type Env, envSchema } from './env.validation';
 
 /**
  * Strongly-typed configuration tree. Grouping raw env vars into cohesive
@@ -64,10 +64,14 @@ export interface AppConfig {
 
 /**
  * Factory consumed by `ConfigModule.forRoot({ load: [buildConfig] })`.
- * Receives the already-validated env (validation runs first) via process.env.
+ *
+ * Re-parses `process.env` through the zod schema so the config tree gets fully
+ * coerced, typed, and defaulted values (numbers as numbers, booleans as real
+ * booleans) instead of raw strings — otherwise unset optional vars would become
+ * `NaN` and `"false"` would be truthy.
  */
 export function buildConfig(): { app: AppConfig } {
-  const env = process.env as unknown as Env;
+  const env: Env = envSchema.parse(process.env);
   const nodeEnv = env.NODE_ENV;
 
   const app: AppConfig = {
@@ -77,7 +81,10 @@ export function buildConfig(): { app: AppConfig } {
     isTest: nodeEnv === 'test',
     http: {
       host: env.API_HOST,
-      port: Number(env.API_PORT),
+      // Prefer the platform-injected PORT (Railway/Render/Cloud Run/Heroku).
+      // Fall back to API_PORT for local/Docker. Binding the right port is what
+      // lets the platform's health check reach the app.
+      port: process.env.PORT ? Number(process.env.PORT) : env.API_PORT,
       globalPrefix: env.API_GLOBAL_PREFIX,
       apiVersion: env.API_VERSION,
       corsOrigins: env.CORS_ORIGINS.split(',')
@@ -90,27 +97,27 @@ export function buildConfig(): { app: AppConfig } {
     },
     redis: {
       host: env.REDIS_HOST,
-      port: Number(env.REDIS_PORT),
+      port: env.REDIS_PORT,
       password: env.REDIS_PASSWORD || undefined,
       url: env.REDIS_URL,
-      tls: Boolean(env.REDIS_TLS),
+      tls: env.REDIS_TLS,
     },
     auth: {
       accessSecret: env.JWT_ACCESS_SECRET,
       refreshSecret: env.JWT_REFRESH_SECRET,
-      accessTtl: Number(env.JWT_ACCESS_TTL),
-      refreshTtl: Number(env.JWT_REFRESH_TTL),
+      accessTtl: env.JWT_ACCESS_TTL,
+      refreshTtl: env.JWT_REFRESH_TTL,
       issuer: env.JWT_ISSUER,
       audience: env.JWT_AUDIENCE,
       otp: {
-        ttlSeconds: Number(env.OTP_TTL_SECONDS),
-        length: Number(env.OTP_LENGTH),
-        maxAttempts: Number(env.OTP_MAX_ATTEMPTS),
+        ttlSeconds: env.OTP_TTL_SECONDS,
+        length: env.OTP_LENGTH,
+        maxAttempts: env.OTP_MAX_ATTEMPTS,
       },
     },
     throttle: {
-      ttl: Number(env.THROTTLE_TTL),
-      limit: Number(env.THROTTLE_LIMIT),
+      ttl: env.THROTTLE_TTL,
+      limit: env.THROTTLE_LIMIT,
     },
     storage: {
       endpoint: env.S3_ENDPOINT,
@@ -118,7 +125,7 @@ export function buildConfig(): { app: AppConfig } {
       accessKey: env.S3_ACCESS_KEY,
       secretKey: env.S3_SECRET_KEY,
       bucket: env.S3_BUCKET,
-      forcePathStyle: Boolean(env.S3_FORCE_PATH_STYLE),
+      forcePathStyle: env.S3_FORCE_PATH_STYLE,
       publicUrl: env.S3_PUBLIC_URL,
     },
     livekit: {
@@ -128,11 +135,11 @@ export function buildConfig(): { app: AppConfig } {
     },
     mail: {
       host: env.MAIL_HOST,
-      port: Number(env.MAIL_PORT),
+      port: env.MAIL_PORT,
       user: env.MAIL_USER || undefined,
       password: env.MAIL_PASSWORD || undefined,
       from: env.MAIL_FROM,
-      secure: Boolean(env.MAIL_SECURE),
+      secure: env.MAIL_SECURE,
     },
     observability: {
       logLevel: env.LOG_LEVEL,
