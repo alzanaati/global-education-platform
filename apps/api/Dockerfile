@@ -57,4 +57,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:4000/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["dumb-init", "--"]
-CMD ["node", "dist/main.js"]
+# Run migrations then start the server through a shell so `&&` is honored
+# regardless of how the platform invokes the command. `exec` hands the process
+# (and signals) to node under dumb-init for clean shutdowns.
+CMD ["sh", "-c", "npx prisma migrate deploy && exec node dist/main.js"]
