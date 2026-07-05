@@ -1,17 +1,39 @@
 import {
   type AuthenticatedUser,
-  type LiveFileUpload,
   type LiveJoinInfo,
   type LiveSessionDto,
+  type LiveSharedFile,
   Permission,
 } from '@gep/types';
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { type Request } from 'express';
 
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { RequirePermissions } from '@/common/decorators/roles.decorator';
 
-import { GuestPermissionDto, LiveFileUploadDto, ScheduleLiveSessionDto } from './dto/live.dto';
+import { GuestPermissionDto, ScheduleLiveSessionDto } from './dto/live.dto';
+
+/** Shape of the in-memory multipart file provided by Multer. */
+interface MulterFile {
+  originalname: string;
+  buffer: Buffer;
+  mimetype: string;
+  size: number;
+}
 import { toLiveSessionDto } from './live-session.mapper';
 import { LiveSessionService } from './live-session.service';
 
@@ -90,14 +112,18 @@ export class LiveSessionController {
   }
 
   @RequirePermissions(Permission.LIVE_SESSION_HOST)
-  @Post('sessions/:id/files/upload-url')
-  @ApiOperation({ summary: 'Presigned URLs to share a file in the session (host)' })
-  async fileUploadUrl(
+  @Post('sessions/:id/files')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 50 * 1024 * 1024 } }))
+  @ApiOperation({ summary: 'Upload & share a file in the session (host)' })
+  async uploadFile(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() actor: AuthenticatedUser,
-    @Body() dto: LiveFileUploadDto,
-  ): Promise<LiveFileUpload> {
-    return this.live.createFileUploadUrl(id, actor, dto.filename, dto.contentType);
+    @UploadedFile() file: MulterFile | undefined,
+    @Req() req: Request,
+  ): Promise<LiveSharedFile> {
+    if (!file) throw new BadRequestException('file is required');
+    const baseUrl = `${req.protocol}://${req.get('host') ?? ''}`;
+    return this.live.saveSessionFile(id, actor, file, baseUrl);
   }
 
   @RequirePermissions(Permission.LIVE_SESSION_HOST)

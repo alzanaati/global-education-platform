@@ -6,10 +6,13 @@ import compression from 'compression';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 
+import { mkdir } from 'node:fs/promises';
+
 import { AppModule } from './app.module';
 import { configureApp } from './bootstrap/configure-app';
 import { setupSwagger } from './bootstrap/swagger';
 import { AppConfigService } from './config/app-config.service';
+import { StorageService } from './modules/media/storage.service';
 
 /**
  * API process entrypoint. Configures the full production HTTP hardening stack:
@@ -46,6 +49,13 @@ async function bootstrap(): Promise<void> {
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
   });
+
+  // Serve locally-stored uploads (file sharing) when the local driver is active.
+  const storage = app.get(StorageService);
+  if (storage.driver === 'local') {
+    await mkdir(storage.localRoot, { recursive: true });
+    app.useStaticAssets(storage.localRoot, { prefix: '/uploads' });
+  }
 
   // Routing, versioning, validation, and canonical response/error envelopes.
   configureApp(app, { globalPrefix, apiVersion, isProduction: config.isProduction });

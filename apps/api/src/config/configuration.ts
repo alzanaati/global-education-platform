@@ -38,6 +38,8 @@ export interface AppConfig {
   };
   throttle: { ttl: number; limit: number };
   storage: {
+    driver: 's3' | 'local';
+    localDir?: string;
     endpoint?: string;
     region: string;
     accessKey?: string;
@@ -120,6 +122,8 @@ export function buildConfig(): { app: AppConfig } {
       limit: env.THROTTLE_LIMIT,
     },
     storage: {
+      driver: env.STORAGE_DRIVER,
+      localDir: env.LOCAL_STORAGE_DIR,
       endpoint: env.S3_ENDPOINT,
       region: env.S3_REGION,
       accessKey: env.S3_ACCESS_KEY,

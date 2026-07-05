@@ -1,17 +1,17 @@
 'use client';
 
-import type { LiveFileUpload, LiveSharedFile } from '@gep/types';
+import type { LiveSharedFile } from '@gep/types';
 import { useDataChannel } from '@livekit/components-react';
 import { useCallback, useState } from 'react';
 
-import { apiFetch } from '@/lib/api-client';
+import { env } from '@/lib/env';
 
 const FILES_TOPIC = 'files';
 
 /**
- * File sharing for a live session: the host presigns an S3 upload, PUTs the
- * file, then broadcasts its download URL to every participant over the LiveKit
- * data channel (topic `files`). Receivers append it to the shared list.
+ * File sharing for a live session: the host uploads a file to the API (which
+ * stores it via the active storage driver), then the returned download URL is
+ * broadcast to every participant over the LiveKit data channel (topic `files`).
  */
 export function useLiveFiles(sessionId: string, token: string | null) {
   const [files, setFiles] = useState<LiveSharedFile[]>([]);
@@ -33,25 +33,16 @@ export function useLiveFiles(sessionId: string, token: string | null) {
       setUploading(true);
       setError(null);
       try {
-        const contentType = file.type || 'application/octet-stream';
-        const presign = await apiFetch<LiveFileUpload>(
-          `/live/sessions/${sessionId}/files/upload-url`,
-          { method: 'POST', token, body: { filename: file.name, contentType } },
-        );
-
-        const put = await fetch(presign.uploadUrl, {
-          method: 'PUT',
-          body: file,
-          headers: { 'Content-Type': contentType },
+        const form = new FormData();
+        form.append('file', file);
+        const res = await fetch(`${env.apiUrl}/live/sessions/${sessionId}/files`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: form,
         });
-        if (!put.ok) throw new Error(`فشل رفع الملف (${put.status})`);
+        if (!res.ok) throw new Error(`فشل رفع الملف (${res.status})`);
 
-        const shared: LiveSharedFile = {
-          name: file.name,
-          url: presign.downloadUrl,
-          size: file.size,
-          at: new Date().toISOString(),
-        };
+        const { data: shared } = (await res.json()) as { data: LiveSharedFile };
         await send(new TextEncoder().encode(JSON.stringify(shared)), {});
         setFiles((prev) => [...prev, shared]);
       } catch (e) {

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   type AuthenticatedUser,
-  type LiveFileUpload,
+  type LiveSharedFile,
   LiveSessionStatus,
   UserRole,
 } from '@gep/types';
@@ -153,29 +153,22 @@ export class LiveSessionService {
   }
 
   /**
-   * Presigned URLs for a file the host shares during a session. Only the host
-   * may upload; the download URL is broadcast to participants over the room's
-   * data channel so they can pull the object directly from S3.
+   * Store a file the host shares during a session and return its download URL.
+   * Only the host may upload; the URL is broadcast to participants over the
+   * room's data channel so they can pull the file.
    */
-  async createFileUploadUrl(
+  async saveSessionFile(
     sessionId: string,
     actor: AuthenticatedUser,
-    filename: string,
-    contentType: string,
-  ): Promise<LiveFileUpload> {
+    file: { originalname: string; buffer: Buffer; mimetype: string; size: number },
+    baseUrl: string,
+  ): Promise<LiveSharedFile> {
     const session = await this.getWithContextOrThrow(sessionId);
     this.assertHost(session, actor);
-    const key = this.storage.buildKey(`live/${sessionId}`, filename);
-    const [upload, download] = await Promise.all([
-      this.storage.createUploadUrl(key, contentType),
-      this.storage.createDownloadUrl(key),
-    ]);
-    return {
-      key,
-      uploadUrl: upload.uploadUrl,
-      downloadUrl: download.url,
-      expiresIn: download.expiresIn,
-    };
+    const key = this.storage.buildKey(`live/${sessionId}`, file.originalname);
+    await this.storage.saveObject(key, file.buffer, file.mimetype || 'application/octet-stream');
+    const url = await this.storage.objectUrl(key, baseUrl);
+    return { name: file.originalname, url, size: file.size, at: new Date().toISOString() };
   }
 
   /** Host grants/revokes a participant's LiveKit publish permission (guest hosting). */

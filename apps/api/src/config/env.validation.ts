@@ -52,6 +52,8 @@ export const envSchema = z.object({
   S3_BUCKET: z.string().default('gep-media'),
   S3_FORCE_PATH_STYLE: booleanFromString.default('true'),
   S3_PUBLIC_URL: z.string().optional(),
+  STORAGE_DRIVER: z.enum(['s3', 'local']).default('s3'),
+  LOCAL_STORAGE_DIR: z.string().optional(),
 
   // LiveKit
   LIVEKIT_URL: z.string().optional(),

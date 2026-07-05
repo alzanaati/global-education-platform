@@ -13,20 +13,6 @@ export class ScheduleLiveSessionDto {
   scheduledAt!: string;
 }
 
-export class LiveFileUploadDto {
-  @ApiProperty({ example: 'lecture-notes.pdf' })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(200)
-  filename!: string;
-
-  @ApiProperty({ example: 'application/pdf' })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(120)
-  contentType!: string;
-}
-
 export class GuestPermissionDto {
   @ApiProperty({ example: true, description: 'Grant (true) or revoke (false) publish rights.' })
   @IsBoolean()
