@@ -2,9 +2,19 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // Standalone server bundle for the Docker/Kubernetes runtime. On managed
-  // platforms (Vercel / Netlify) use their native output instead.
-  output: process.env.VERCEL || process.env.NETLIFY ? undefined : 'standalone',
+  // Output target per platform: static export on Netlify / GitHub Pages (fully
+  // client-driven app — LiveKit/WebSocket run in the browser), Vercel's native
+  // output on Vercel, and a standalone server bundle for Docker elsewhere.
+  output:
+    process.env.NETLIFY || process.env.GH_PAGES
+      ? 'export'
+      : process.env.VERCEL
+        ? undefined
+        : 'standalone',
+  // GitHub Pages serves a project site under /<repo>/, so prefix routes/assets.
+  basePath: process.env.GH_PAGES ? '/global-education-platform' : undefined,
+  // Static export can't use the on-demand image optimizer.
+  images: { unoptimized: true },
   // Transpile shared workspace packages that ship TypeScript/ESM.
   transpilePackages: ['@gep/types'],
   experimental: {

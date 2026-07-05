@@ -67,3 +67,6 @@ tmp/
 **/e2e-result.txt
 **/e2e*.txt
 vercel-deploy.txt
+
+# Netlify CLI link state
+.netlify/

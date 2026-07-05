@@ -4,6 +4,7 @@ import '@livekit/components-styles';
 
 import { LiveKitRoom, RoomAudioRenderer } from '@livekit/components-react';
 import { Loader2 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode } from 'react';
 
@@ -28,9 +29,12 @@ export function LiveClassRoom({ sessionId }: { sessionId: string }) {
       <Centered>
         <p>
           يجب{' '}
-          <a className="text-primary underline" href={`/login?next=/live/${sessionId}`}>
+          <Link
+            className="text-primary underline"
+            href={`/login?next=${encodeURIComponent(`/live?s=${sessionId}`)}`}
+          >
             تسجيل الدخول
-          </a>{' '}
+          </Link>{' '}
           للانضمام إلى الفصل.
         </p>
       </Centered>
