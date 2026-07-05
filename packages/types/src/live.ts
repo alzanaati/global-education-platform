@@ -40,3 +40,19 @@ export interface LivePresenceEvent {
   event: 'joined' | 'left';
   at: string;
 }
+
+/** Presigned URLs for a file shared inside a live session. */
+export interface LiveFileUpload {
+  key: string;
+  uploadUrl: string;
+  downloadUrl: string;
+  expiresIn: number;
+}
+
+/** File metadata broadcast to participants over the LiveKit data channel. */
+export interface LiveSharedFile {
+  name: string;
+  url: string;
+  size: number;
+  at: string;
+}

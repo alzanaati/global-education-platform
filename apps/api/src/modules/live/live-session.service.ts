@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
-import { type AuthenticatedUser, LiveSessionStatus, UserRole } from '@gep/types';
+import {
+  type AuthenticatedUser,
+  type LiveFileUpload,
+  LiveSessionStatus,
+  UserRole,
+} from '@gep/types';
 import {
   BadRequestException,
   ForbiddenException,
@@ -12,6 +17,7 @@ import { type Prisma } from '@prisma/client';
 import { PrismaService } from '@/infra/prisma/prisma.service';
 import { CoursesService } from '@/modules/catalog/courses.service';
 import { EnrollmentsService } from '@/modules/enrollment/enrollments.service';
+import { StorageService } from '@/modules/media/storage.service';
 
 import { type ScheduleLiveSessionDto } from './dto/live.dto';
 import { type LiveSessionWithHost } from './live-session.mapper';
@@ -31,6 +37,7 @@ export class LiveSessionService {
     private readonly courses: CoursesService,
     private readonly enrollments: EnrollmentsService,
     private readonly livekit: LiveKitService,
+    private readonly storage: StorageService,
   ) {}
 
   /** Schedule a session for a course the actor owns/administers. */
@@ -143,6 +150,47 @@ export class LiveSessionService {
   async assertCanParticipate(sessionId: string, user: AuthenticatedUser): Promise<void> {
     const session = await this.getWithContextOrThrow(sessionId);
     await this.assertEntitled(session, user, this.isHost(session, user));
+  }
+
+  /**
+   * Presigned URLs for a file the host shares during a session. Only the host
+   * may upload; the download URL is broadcast to participants over the room's
+   * data channel so they can pull the object directly from S3.
+   */
+  async createFileUploadUrl(
+    sessionId: string,
+    actor: AuthenticatedUser,
+    filename: string,
+    contentType: string,
+  ): Promise<LiveFileUpload> {
+    const session = await this.getWithContextOrThrow(sessionId);
+    this.assertHost(session, actor);
+    const key = this.storage.buildKey(`live/${sessionId}`, filename);
+    const [upload, download] = await Promise.all([
+      this.storage.createUploadUrl(key, contentType),
+      this.storage.createDownloadUrl(key),
+    ]);
+    return {
+      key,
+      uploadUrl: upload.uploadUrl,
+      downloadUrl: download.url,
+      expiresIn: download.expiresIn,
+    };
+  }
+
+  /** Host grants/revokes a participant's LiveKit publish permission (guest hosting). */
+  async setGuestPublish(
+    sessionId: string,
+    actor: AuthenticatedUser,
+    identity: string,
+    canPublish: boolean,
+  ): Promise<void> {
+    const session = await this.getWithContextOrThrow(sessionId);
+    this.assertHost(session, actor);
+    if (session.status !== LiveSessionStatus.LIVE) {
+      throw new BadRequestException('Guests can only be managed while the session is live');
+    }
+    await this.livekit.setParticipantCanPublish(session.roomName, identity, canPublish);
   }
 
   // --- Internals ------------------------------------------------------------

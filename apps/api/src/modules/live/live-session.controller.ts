@@ -1,5 +1,6 @@
 import {
   type AuthenticatedUser,
+  type LiveFileUpload,
   type LiveJoinInfo,
   type LiveSessionDto,
   Permission,
@@ -10,7 +11,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { RequirePermissions } from '@/common/decorators/roles.decorator';
 
-import { ScheduleLiveSessionDto } from './dto/live.dto';
+import { GuestPermissionDto, LiveFileUploadDto, ScheduleLiveSessionDto } from './dto/live.dto';
 import { toLiveSessionDto } from './live-session.mapper';
 import { LiveSessionService } from './live-session.service';
 
@@ -86,5 +87,29 @@ export class LiveSessionController {
       url,
       role: isHost ? 'host' : 'participant',
     };
+  }
+
+  @RequirePermissions(Permission.LIVE_SESSION_HOST)
+  @Post('sessions/:id/files/upload-url')
+  @ApiOperation({ summary: 'Presigned URLs to share a file in the session (host)' })
+  async fileUploadUrl(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Body() dto: LiveFileUploadDto,
+  ): Promise<LiveFileUpload> {
+    return this.live.createFileUploadUrl(id, actor, dto.filename, dto.contentType);
+  }
+
+  @RequirePermissions(Permission.LIVE_SESSION_HOST)
+  @Post('sessions/:id/participants/:identity/permissions')
+  @ApiOperation({ summary: 'Promote/demote a participant to guest publisher (host)' })
+  async setGuestPermission(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('identity') identity: string,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Body() dto: GuestPermissionDto,
+  ): Promise<{ identity: string; canPublish: boolean }> {
+    await this.live.setGuestPublish(id, actor, identity, dto.canPublish);
+    return { identity, canPublish: dto.canPublish };
   }
 }
