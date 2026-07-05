@@ -42,7 +42,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   });
 
   const isJson = response.headers.get('content-type')?.includes('application/json');
-  const payload = isJson ? await response.json() : null;
+  const payload = (isJson ? await response.json().catch(() => null) : null) as
+    ApiResponse<T> | ApiError | null;
 
   if (!response.ok || (payload && payload.success === false)) {
     const err = (payload as ApiError | null)?.error;
@@ -55,5 +56,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     );
   }
 
-  return (payload as ApiResponse<T>).data;
+  // Guard against a 2xx response that isn't the expected JSON envelope, so a
+  // null/non-JSON body can never throw while unwrapping `.data`.
+  return (payload as ApiResponse<T> | null)?.data as T;
 }
