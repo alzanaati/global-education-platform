@@ -4,7 +4,7 @@
 # =============================================================================
 
 # ---- Base: install workspace dependencies (cached on manifests) -------------
-FROM node:22-alpine AS base
+FROM node:25-alpine AS base
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 ENV CI=true
@@ -33,7 +33,7 @@ RUN npx prisma generate --schema apps/api/prisma/schema.prisma
 RUN npx turbo run build --filter=@gep/api...
 
 # ---- Runner: minimal production image ---------------------------------------
-FROM node:22-alpine AS runner
+FROM node:25-alpine AS runner
 RUN apk add --no-cache openssl dumb-init
 WORKDIR /app
 ENV NODE_ENV=production
